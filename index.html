@@ -86,6 +86,8 @@ textarea{flex:1;resize:none;max-height:120px;min-width:0}
 .pick{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;cursor:pointer}
 .pick:hover{background:var(--panel)}
 .row{display:flex;gap:8px;justify-content:flex-end}
+#join>#mailTog{position:fixed;top:12px;right:12px;width:38px;height:38px;max-width:none;margin:0;padding:0;border-radius:50%;font-size:1.15rem;line-height:1;display:grid;place-items:center;opacity:.45;filter:grayscale(1)}
+#join>#mailTog.on{opacity:1;filter:none;background:var(--sel);border-color:var(--teal);box-shadow:0 0 0 2px var(--teal)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:90%;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:.9rem;z-index:9;text-align:center}
 
 @media (max-width:700px){
@@ -99,6 +101,7 @@ textarea{flex:1;resize:none;max-height:120px;min-width:0}
 </head>
 <body>
 <main id="join" class="screen">
+  <button id="mailTog" aria-pressed="false" aria-label="Email notifications" title="Email notifications (off)">🕊️</button>
   <h1 id="joinTitle">Hidden Bonding</h1>
   <p id="joinText">Enter your name and a room code. Everyone who uses the same code joins the same room.</p>
   <input id="name" placeholder="Your name" maxlength="20" autocomplete="off">
@@ -182,6 +185,15 @@ function toast(t) {
   el.textContent = t; el.hidden = false;
   clearTimeout(toast.t);
   toast.t = setTimeout(() => el.hidden = true, 9000);
+}
+// Mail switch (top right of the join screen). Off by default: when off, the server sends no emails at all.
+let MAIL = false;
+function setMail(on) {
+  MAIL = on;
+  const b = $('mailTog');
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', String(on));
+  b.title = 'Email notifications (' + (on ? 'on' : 'off') + ')';
 }
 const isPub = () => !!S && S.code === PUBLIC_CODE;
 const roomText = () => isPub() ? 'Public room' : 'Room: ' + S.code;
@@ -279,7 +291,7 @@ async function join(state, extra) {
   $('enter').disabled = true;
   $('joinErr').textContent = 'Joining…';
   try {
-    const res = await call('join', state.code, state.id, state.name, DEVICE, extra);
+    const res = await call('join', state.code, state.id, state.name, DEVICE, extra, MAIL);
     S = state; save();
     if (res && res.note) toast(res.note);
     users = []; groups = []; opened = false; listSig = '';
@@ -631,6 +643,7 @@ function refreshChat() { if (S) renderChat(); }
 
 /* ---------- controls ---------- */
 $('make').onclick = () => $('code').value = random(10);
+$('mailTog').onclick = () => { setMail(!MAIL); toast(MAIL ? 'Email is on' : 'Email is off'); };
 $('pub').onclick = () => setMode(!PUBLIC);
 $('enter').onclick = () => {
   const name = $('name').value.trim();
@@ -640,6 +653,7 @@ $('enter').onclick = () => {
   }
   const extra = $('extra').value.trim();
   if (extra && !$('extra').checkValidity()) return $('joinErr').textContent = 'Check the optional email address.';
+  if (extra && !MAIL) toast('Email is off, so nothing will be sent. Tap the dove on the top right to turn it on.');
   join({ name, code, id: random(24), last: 0, chats: {}, unread: {}, names: {}, sel: null }, extra);
 };
 $('send').onclick = send;
@@ -744,7 +758,7 @@ $('exit').onclick = async () => {
   $('chat').hidden = true; $('join').hidden = false;
   $('log').textContent = ''; $('people').textContent = ''; users = []; groups = []; $('send').disabled = true;
   $('copy').textContent = 'Copy code'; document.title = 'Hidden Bonding';
-  setMode(false); $('copy').hidden = false;
+  setMode(false); setMail(false); $('copy').hidden = false;
 };
 // Catch up at once when you come back to the tab or the connection returns
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S) poll(true); });
