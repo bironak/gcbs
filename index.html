@@ -270,8 +270,9 @@ async function join(state, extra) {
   $('enter').disabled = true;
   $('joinErr').textContent = 'Joining…';
   try {
-    await call('join', state.code, state.id, state.name, DEVICE, extra);
+    const res = await call('join', state.code, state.id, state.name, DEVICE, extra);
     S = state; save();
+    if (res && res.note) { prog(res.note); setTimeout(() => prog(''), 8000); }
     users = []; groups = []; opened = false; listSig = '';
     $('join').hidden = true; $('chat').hidden = false; $('chat').classList.remove('open');
     $('meSeat').textContent = initial(S.name);
